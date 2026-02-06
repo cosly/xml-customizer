@@ -113,8 +113,8 @@ app.post('/change-email', sessionAuth, async (c) => {
 
     // Send verification email to new address
     const emailService = new EmailService(c.env);
-    const origin = c.req.header('origin') || c.env.APP_URL || 'http://localhost:5173';
-    const verifyUrl = `${origin}/verify-email?token=${result.token}`;
+    const appUrl = c.env.APP_URL || 'http://localhost:5173';
+    const verifyUrl = `${appUrl}/verify-email?token=${result.token}`;
 
     c.executionCtx.waitUntil(
       emailService.sendEmailChangeVerification(new_email, user.name, verifyUrl)

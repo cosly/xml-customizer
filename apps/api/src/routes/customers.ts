@@ -7,15 +7,19 @@ import { EmailService } from '../services/email-service';
 const app = new Hono<{ Bindings: Env; Variables: Variables }>();
 
 /**
- * Generate a unique hash ID for customer endpoints
+ * Generate a cryptographically secure unique hash ID for customer endpoints.
+ * Uses crypto.getRandomValues() instead of Math.random() to prevent prediction.
  */
 function generateHashId(): string {
   const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
   const segments = [8, 4, 4, 4, 12];
+  const totalLength = segments.reduce((a, b) => a + b, 0);
+  const randomBytes = crypto.getRandomValues(new Uint8Array(totalLength));
+  let byteIndex = 0;
   return segments
     .map((len) =>
       Array.from({ length: len }, () =>
-        chars.charAt(Math.floor(Math.random() * chars.length))
+        chars.charAt(randomBytes[byteIndex++] % chars.length)
       ).join('')
     )
     .join('-');

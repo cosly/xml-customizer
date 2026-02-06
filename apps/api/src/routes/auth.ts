@@ -117,9 +117,9 @@ app.post('/forgot-password', async (c) => {
       
       const emailService = new EmailService(c.env);
 
-      // Build reset URL - use the request origin or fall back to config
-      const origin = c.req.header('origin') || c.env.APP_URL || 'http://localhost:5173';
-      const resetUrl = `${origin}/reset-password?token=${result.token}`;
+      // Build reset URL - only use trusted APP_URL, never trust the Origin header
+      const appUrl = c.env.APP_URL || 'http://localhost:5173';
+      const resetUrl = `${appUrl}/reset-password?token=${result.token}`;
       console.log('Reset URL:', resetUrl);
 
       // Send email (non-blocking)

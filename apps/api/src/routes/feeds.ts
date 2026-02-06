@@ -78,9 +78,37 @@ app.post('/', async (c) => {
     return c.json({ error: 'Validation', message: 'URL is required' }, 400);
   }
 
-  // Validate URL format
+  // Validate URL format and prevent SSRF
   try {
-    new URL(body.url);
+    const feedUrl = new URL(body.url);
+
+    // Only allow http(s) protocols
+    if (feedUrl.protocol !== 'http:' && feedUrl.protocol !== 'https:') {
+      return c.json({ error: 'Validation', message: 'Only HTTP and HTTPS URLs are allowed' }, 400);
+    }
+
+    // Block private/internal IP ranges and localhost
+    const hostname = feedUrl.hostname.toLowerCase();
+    const blockedHostnames = ['localhost', '127.0.0.1', '0.0.0.0', '[::1]', 'metadata.google.internal'];
+    if (blockedHostnames.includes(hostname)) {
+      return c.json({ error: 'Validation', message: 'Internal URLs are not allowed' }, 400);
+    }
+
+    // Block private IP ranges (10.x, 172.16-31.x, 192.168.x, 169.254.x)
+    const ipMatch = hostname.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (ipMatch) {
+      const [, a, b] = ipMatch.map(Number);
+      if (
+        a === 10 ||
+        a === 127 ||
+        (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && b === 168) ||
+        (a === 169 && b === 254) ||
+        a === 0
+      ) {
+        return c.json({ error: 'Validation', message: 'Internal URLs are not allowed' }, 400);
+      }
+    }
   } catch {
     return c.json({ error: 'Validation', message: 'Invalid URL format' }, 400);
   }
@@ -244,10 +272,14 @@ app.post('/:id/check-updates', async (c) => {
     return c.json({ error: 'Unauthorized' }, 401);
   }
 
+  if (!user.organization_id) {
+    return c.json({ error: 'Not found', message: 'Feed not found' }, 404);
+  }
+
   const id = c.req.param('id');
 
-  const feed = await c.env.DB.prepare('SELECT id FROM source_feeds WHERE id = ? AND user_id = ?')
-    .bind(id, user.id)
+  const feed = await c.env.DB.prepare('SELECT id FROM source_feeds WHERE id = ? AND organization_id = ?')
+    .bind(id, user.organization_id)
     .first();
 
   if (!feed) {
@@ -303,10 +335,14 @@ app.get('/:id/analyze', async (c) => {
     return c.json({ error: 'Unauthorized' }, 401);
   }
 
+  if (!user.organization_id) {
+    return c.json({ error: 'Not found', message: 'Feed not found' }, 404);
+  }
+
   const id = c.req.param('id');
 
-  const feed = await c.env.DB.prepare('SELECT * FROM source_feeds WHERE id = ? AND user_id = ?')
-    .bind(id, user.id)
+  const feed = await c.env.DB.prepare('SELECT * FROM source_feeds WHERE id = ? AND organization_id = ?')
+    .bind(id, user.organization_id)
     .first<SourceFeed>();
 
   if (!feed) {

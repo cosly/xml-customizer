@@ -76,13 +76,13 @@ app.notFound((c) => {
   return c.json({ error: 'Not found', message: 'Endpoint not found' }, 404);
 });
 
-// Error handler
+// Error handler - never expose internal error details to clients
 app.onError((err, c) => {
   console.error('Unhandled error:', err);
   return c.json(
     {
       error: 'Internal server error',
-      message: err.message || 'An unexpected error occurred',
+      message: 'An unexpected error occurred',
     },
     500
   );

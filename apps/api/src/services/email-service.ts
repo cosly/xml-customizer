@@ -12,6 +12,18 @@ interface MailgunResponse {
   message?: string;
 }
 
+/**
+ * Escape HTML special characters to prevent XSS in email templates.
+ */
+function escapeHtml(unsafe: string): string {
+  return unsafe
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 export class EmailService {
   constructor(private env: Env) {}
 
@@ -94,7 +106,7 @@ export class EmailService {
             <img src="${this.env.APP_URL || ''}/logo.png" alt="Tesoro" class="logo" />
           </div>
           <div class="content">
-            <h1>Welkom, ${name}!</h1>
+            <h1>Welkom, ${escapeHtml(name)}!</h1>
             <p>Bedankt voor je registratie bij Tesoro. Je account is nu actief en je kunt direct aan de slag.</p>
             <p>Met Tesoro kun je:</p>
             <ul>
@@ -161,8 +173,8 @@ Heb je vragen? Neem gerust contact met ons op.
           </div>
           <div class="content">
             <h1>Je XML Feed is klaar!</h1>
-            <p>${senderName} heeft een gepersonaliseerde XML feed voor je klaargezet.</p>
-            ${message ? `<div class="message">${message}</div>` : ''}
+            <p>${escapeHtml(senderName)} heeft een gepersonaliseerde XML feed voor je klaargezet.</p>
+            ${message ? `<div class="message">${escapeHtml(message)}</div>` : ''}
             <p><strong>Je feed URL:</strong></p>
             <div class="url-box">${feedUrl}</div>
             <p>Gebruik deze URL in je systeem om je property gegevens op te halen. De feed wordt automatisch bijgewerkt wanneer er wijzigingen zijn.</p>
@@ -171,7 +183,7 @@ Heb je vragen? Neem gerust contact met ons op.
             </p>
           </div>
           <div class="footer">
-            <p>Feed voor: ${customerName}</p>
+            <p>Feed voor: ${escapeHtml(customerName)}</p>
           </div>
         </div>
       </body>
@@ -230,7 +242,7 @@ Feed voor: ${customerName}
           </div>
           <div class="content">
             <h1>Wachtwoord resetten</h1>
-            <p>Hallo ${name},</p>
+            <p>Hallo ${escapeHtml(name)},</p>
             <p>We hebben een verzoek ontvangen om je wachtwoord te resetten. Klik op de onderstaande knop om een nieuw wachtwoord in te stellen.</p>
             <p style="text-align: center; margin: 25px 0;">
               <a href="${resetUrl}" class="button">Wachtwoord resetten</a>
@@ -311,10 +323,10 @@ Als je geen wachtwoord reset hebt aangevraagd, kun je deze email negeren.
           </div>
           <div class="content">
             <h1>Je bent uitgenodigd!</h1>
-            <p>${greeting},</p>
-            <p>${inviterName} heeft je uitgenodigd om deel te nemen aan hun team op XML Customizer.</p>
+            <p>${escapeHtml(greeting)},</p>
+            <p>${escapeHtml(inviterName)} heeft je uitgenodigd om deel te nemen aan hun team op XML Customizer.</p>
             <div class="org-box">
-              <div class="org-name">${organizationName}</div>
+              <div class="org-name">${escapeHtml(organizationName)}</div>
               <div class="role-badge">Rol: ${roleText}</div>
             </div>
             <p>Als ${roleText} kun je feeds beheren en klanten toevoegen. ${role === 'admin' ? 'Je kunt ook andere teamleden uitnodigen.' : ''}</p>
@@ -389,7 +401,7 @@ Let op: Deze uitnodiging is 7 dagen geldig.
           </div>
           <div class="content">
             <h1>Bevestig je nieuwe emailadres</h1>
-            <p>Hallo ${name},</p>
+            <p>Hallo ${escapeHtml(name)},</p>
             <p>Je hebt een verzoek ingediend om je emailadres te wijzigen naar dit adres. Klik op de onderstaande knop om de wijziging te bevestigen.</p>
             <p style="text-align: center; margin: 25px 0;">
               <a href="${verifyUrl}" class="button">Emailadres bevestigen</a>

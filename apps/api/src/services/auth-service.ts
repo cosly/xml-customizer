@@ -78,7 +78,6 @@ async function hashPassword(password: string): Promise<string> {
 async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const [saltB64, hashB64] = stored.split(':');
   const salt = Uint8Array.from(atob(saltB64), c => c.charCodeAt(0));
-  const storedHash = atob(hashB64);
 
   const encoder = new TextEncoder();
   const keyMaterial = await crypto.subtle.importKey(
@@ -100,8 +99,18 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
     256
   );
 
-  const hashStr = String.fromCharCode(...new Uint8Array(hash));
-  return hashStr === storedHash;
+  const computedHash = new Uint8Array(hash);
+  const storedBytes = Uint8Array.from(atob(hashB64), c => c.charCodeAt(0));
+
+  // Constant-time comparison to prevent timing attacks
+  if (computedHash.length !== storedBytes.length) {
+    return false;
+  }
+  let diff = 0;
+  for (let i = 0; i < computedHash.length; i++) {
+    diff |= computedHash[i] ^ storedBytes[i];
+  }
+  return diff === 0;
 }
 
 // Generate session ID
@@ -207,9 +216,9 @@ export class AuthService {
 
   async login(email: string, password: string): Promise<{ user: User; session: Session }> {
     const user = await this.db
-      .prepare('SELECT id, email, name, salutation, first_name, last_name, preferred_language, organization_id, password_hash, created_at, updated_at FROM users WHERE email = ?')
+      .prepare('SELECT id, email, name, salutation, first_name, last_name, preferred_language, organization_id, password_hash, is_blocked, created_at, updated_at FROM users WHERE email = ?')
       .bind(email.toLowerCase())
-      .first<User & { password_hash: string }>();
+      .first<User & { password_hash: string; is_blocked: number }>();
 
     if (!user) {
       throw new Error('INVALID_CREDENTIALS');
@@ -218,6 +227,11 @@ export class AuthService {
     const valid = await verifyPassword(password, user.password_hash);
     if (!valid) {
       throw new Error('INVALID_CREDENTIALS');
+    }
+
+    // Prevent blocked users from logging in
+    if (user.is_blocked) {
+      throw new Error('ACCOUNT_BLOCKED');
     }
 
     // Create session (expires in 7 days)
@@ -229,7 +243,7 @@ export class AuthService {
       .bind(sessionId, user.id, expiresAt)
       .run();
 
-    const { password_hash, ...userWithoutPassword } = user;
+    const { password_hash, is_blocked, ...userWithoutPassword } = user;
 
     return {
       user: userWithoutPassword,
@@ -245,13 +259,13 @@ export class AuthService {
   async validateSession(sessionId: string): Promise<User | null> {
     const result = await this.db
       .prepare(`
-        SELECT u.id, u.email, u.name, u.salutation, u.first_name, u.last_name, u.preferred_language, u.organization_id, u.created_at, u.updated_at, s.expires_at
+        SELECT u.id, u.email, u.name, u.salutation, u.first_name, u.last_name, u.preferred_language, u.organization_id, u.created_at, u.updated_at, u.is_blocked, s.expires_at
         FROM sessions s
         JOIN users u ON s.user_id = u.id
         WHERE s.id = ?
       `)
       .bind(sessionId)
-      .first<User & { expires_at: string }>();
+      .first<User & { expires_at: string; is_blocked: number }>();
 
     if (!result) {
       return null;
@@ -263,7 +277,13 @@ export class AuthService {
       return null;
     }
 
-    const { expires_at, ...user } = result;
+    // Reject sessions for blocked users
+    if (result.is_blocked) {
+      await this.logout(sessionId);
+      return null;
+    }
+
+    const { expires_at, is_blocked, ...user } = result;
     return user;
   }
 

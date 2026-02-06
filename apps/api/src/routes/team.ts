@@ -129,8 +129,8 @@ app.post('/invitations', sessionAuth, async (c) => {
 
     // Send invitation email
     const emailService = new EmailService(c.env);
-    const origin = c.req.header('origin') || c.env.APP_URL || 'http://localhost:5173';
-    const inviteUrl = `${origin}/invite?token=${invitation.token}`;
+    const appUrl = c.env.APP_URL || 'http://localhost:5173';
+    const inviteUrl = `${appUrl}/invite?token=${invitation.token}`;
 
     console.log('Sending invitation email to:', email);
     console.log('Invite URL:', inviteUrl);
@@ -259,8 +259,8 @@ app.post('/invitations/:id/resend', sessionAuth, async (c) => {
 
   // Send invitation email again
   const emailService = new EmailService(c.env);
-  const origin = c.req.header('origin') || c.env.APP_URL || 'http://localhost:5173';
-  const inviteUrl = `${origin}/invite?token=${invitation.token}`;
+  const appUrl = c.env.APP_URL || 'http://localhost:5173';
+  const inviteUrl = `${appUrl}/invite?token=${invitation.token}`;
 
   // Build invitee name for personalized email
   const inviteeName = invitation.first_name ? `${invitation.first_name}${invitation.last_name ? ' ' + invitation.last_name : ''}` : undefined;
